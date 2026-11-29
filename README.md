@@ -24,6 +24,8 @@ The colors are inspired by the Northern Plains: red ochre, yellow ochre, sky blu
 - The timer still keeps the correct time. When you open the app again, it shows "Session Ended!" and plays the alarm.
 - To hear the alarm, keep the app open and turn on **Keep screen on**. This uses more battery.
 - The first tap in the app lets it play sound. iPhone blocks sound until you tap.
+- The alarm plays over your music. It does not stop your music, and it does not show in the media player.
+- With the iPhone on silent (the ring/silent switch), the alarm may be muted. Use the screen ("Session Ended!") then.
 
 ## Install
 ### iPhone

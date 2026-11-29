@@ -57,34 +57,77 @@ function setState(next) {
 }
 
 // ---------- alarm ----------
-const alarm = new Audio("alarm.wav");
-alarm.loop = true;
-alarm.preload = "auto";
-let audioUnlocked = false;
+// The alarm uses Web Audio, not an <audio> element. On iPhone, an <audio>
+// element counts as media: it stops your music and shows in the media player.
+// "ambient" (Safari 16.4+) asks the phone to mix the alarm with other sound.
+if (navigator.audioSession) {
+  try { navigator.audioSession.type = "ambient"; } catch { /* not supported */ }
+}
+
+let audioCtx = null;
+let alarmBuffer = null; // a promise of the decoded alarm.wav
+let alarmSource = null; // the playing sound, or null
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  return audioCtx;
+}
+
+function loadAlarm() {
+  const ctx = getAudioCtx();
+  if (!ctx) return Promise.reject(new Error("no Web Audio"));
+  if (!alarmBuffer) {
+    alarmBuffer = fetch("alarm.wav")
+      .then((r) => r.arrayBuffer())
+      // The callback form also works in older Safari.
+      .then((data) => new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)));
+    alarmBuffer.catch(() => { alarmBuffer = null; });
+  }
+  return alarmBuffer;
+}
+
+const alarmWanted = () => state.status === "ended" && prefs.sound;
+
+async function startAlarm() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  if (ctx.state !== "running") ctx.resume().catch(() => { /* needs a tap first */ });
+  const buffer = await loadAlarm().catch(() => null);
+  // The state can change while the file loads.
+  if (!buffer || alarmSource || !alarmWanted()) return;
+  alarmSource = ctx.createBufferSource();
+  alarmSource.buffer = buffer;
+  alarmSource.loop = true;
+  alarmSource.connect(ctx.destination);
+  alarmSource.start();
+}
+
+function stopAlarm() {
+  if (!alarmSource) return;
+  try { alarmSource.stop(); } catch { /* already stopped */ }
+  alarmSource.disconnect();
+  alarmSource = null;
+}
 
 // The alarm loops while a block has ended, unless the Sound switch is off.
 function syncAlarm() {
-  const want = state.status === "ended" && prefs.sound;
+  const want = alarmWanted();
   document.body.dataset.alarm = want ? "on" : "off";
-  if (want && alarm.paused) {
-    alarm.currentTime = 0;
-    alarm.play().catch(() => { /* the browser needs a tap first */ });
-  } else if (!want && !alarm.paused) {
-    alarm.pause();
-    alarm.currentTime = 0;
-  }
+  if (want && !alarmSource) startAlarm();
+  else if (!want) stopAlarm();
 }
 
-// iPhone plays sound only after a tap. Play once with no volume on the first tap.
+// iPhone plays sound only after a tap, and can pause the sound system
+// (for example after a call). Resume it on each tap.
 function unlockAudio() {
-  if (audioUnlocked) return;
-  audioUnlocked = true;
-  if (state.status === "ended") { syncAlarm(); return; }
-  alarm.muted = true;
-  alarm.play().then(() => {
-    if (state.status !== "ended") { alarm.pause(); alarm.currentTime = 0; }
-    alarm.muted = false;
-  }).catch(() => { alarm.muted = false; audioUnlocked = false; });
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  loadAlarm().catch(() => {});
+  if (alarmWanted()) syncAlarm();
 }
 document.addEventListener("pointerdown", unlockAudio, true);
 document.addEventListener("keydown", unlockAudio, true);
