@@ -183,6 +183,7 @@ body[data-status="ended"] #next-btn { background: var(--accent); color: var(--on
 
 /* Keep-screen-on switch */
 .awake { display: grid; gap: 6px; justify-items: center; max-width: 420px; }
+.switches { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; }
 .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .slider {

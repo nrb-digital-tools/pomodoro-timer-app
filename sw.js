@@ -1,6 +1,6 @@
 // Service worker: keeps a copy of the app so it works offline.
 // Change VERSION each time you change a file, so phones get the new copy.
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `pomodoro-${VERSION}`;
 const FILES = [
   "./",

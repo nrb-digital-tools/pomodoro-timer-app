@@ -91,12 +91,19 @@
       </div>
 
       <div class="awake">
-        <label class="switch">
-          <input id="awake-input" type="checkbox" role="switch">
-          <span class="slider" aria-hidden="true"></span>
-          <span>Keep screen on</span>
-        </label>
-        <p id="awake-hint" class="hint">The alarm plays only while this app is open. On a phone, turn this on so the screen does not sleep.</p>
+        <div class="switches">
+          <label class="switch">
+            <input id="sound-input" type="checkbox" role="switch" checked>
+            <span class="slider" aria-hidden="true"></span>
+            <span>Sound</span>
+          </label>
+          <label class="switch">
+            <input id="awake-input" type="checkbox" role="switch">
+            <span class="slider" aria-hidden="true"></span>
+            <span>Keep screen on</span>
+          </label>
+        </div>
+        <p id="awake-hint" class="hint">The alarm plays only while this app is open. On a phone, turn on “Keep screen on” so the screen does not sleep.</p>
       </div>
     </section>
 

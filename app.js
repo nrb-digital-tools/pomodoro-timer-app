@@ -20,6 +20,7 @@ const els = {
   start: $("start-btn"),
   reset: $("reset-btn"),
   next: $("next-btn"),
+  sound: $("sound-input"),
   awake: $("awake-input"),
   awakeHint: $("awake-hint"),
   verseCard: $("verse-card"),
@@ -44,7 +45,7 @@ function store(key, value) {
 }
 
 let state = L.restoreState(load(STATE_KEY));
-const prefs = { theme: "system", keepAwake: false, ...(load(PREFS_KEY) || {}) };
+const prefs = { theme: "system", sound: true, keepAwake: false, ...(load(PREFS_KEY) || {}) };
 
 function setState(next) {
   if (next === state) return;
@@ -61,8 +62,9 @@ alarm.loop = true;
 alarm.preload = "auto";
 let audioUnlocked = false;
 
+// The alarm loops while a block has ended, unless the Sound switch is off.
 function syncAlarm() {
-  const want = state.status === "ended";
+  const want = state.status === "ended" && prefs.sound;
   document.body.dataset.alarm = want ? "on" : "off";
   if (want && alarm.paused) {
     alarm.currentTime = 0;
@@ -264,6 +266,12 @@ els.themeBtn.addEventListener("click", () => {
   applyTheme();
 });
 
+els.sound.addEventListener("change", () => {
+  prefs.sound = els.sound.checked;
+  store(PREFS_KEY, prefs);
+  syncAlarm();
+});
+
 els.awake.addEventListener("change", () => {
   prefs.keepAwake = els.awake.checked;
   store(PREFS_KEY, prefs);
@@ -284,6 +292,7 @@ document.addEventListener("visibilitychange", () => {
 // ---------- start ----------
 fillForm(state.settings);
 setSetupOpen(state.schedule.length === 0);
+els.sound.checked = prefs.sound;
 els.awake.checked = prefs.keepAwake && wakeSupported;
 if (!wakeSupported) {
   els.awake.disabled = true;

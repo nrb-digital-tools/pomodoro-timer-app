@@ -13,6 +13,7 @@ The colors are inspired by the Northern Plains: red ochre, yellow ochre, sky blu
 - A large ring shows the progress of the current block. A small ring shows the progress of the whole plan.
 - **Start / Pause**, **Reset** (restarts the current block), and **Skip Session**.
 - At the end of a block, the alarm plays again and again until you tap **Next Session** or **Reset**.
+- The **Sound** switch turns the alarm off. Then the app only shows "Session Ended!" at the end of a block.
 - The app shows the expected end time of the plan.
 - A verse shows for each block type (Work, Break, Rest).
 - Light and dark modes. The theme button cycles through Auto, Light, and Dark.
