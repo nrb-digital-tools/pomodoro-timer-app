@@ -1,0 +1,69 @@
+# Pomodoro Timer (web app)
+
+A Pomodoro timer that you can install on an iPhone, a phone, or a laptop.
+A Pomodoro timer splits work into timed blocks, with short breaks and longer rests between them.
+
+This is a PWA (Progressive Web App). A PWA is a website that you can install like an app. It works offline after the first visit.
+
+The colors are inspired by the Northern Plains: red ochre, yellow ochre, sky blue, prairie sage, night, and bone.
+
+## Features
+- Enter the total hours, the work length, the short break, the rest length, and the number of work blocks before a rest.
+- **Generate Plan** makes a list of blocks. The current block is marked.
+- A large ring shows the progress of the current block. A small ring shows the progress of the whole plan.
+- **Start / Pause**, **Reset** (restarts the current block), and **Skip Session**.
+- At the end of a block, the alarm plays again and again until you tap **Next Session** or **Reset**.
+- The app shows the expected end time of the plan.
+- A verse shows for each block type (Work, Break, Rest).
+- Light and dark modes. The theme button cycles through Auto, Light, and Dark.
+- The app saves its state on the device. After a reload, it continues where it was.
+
+## Limits on iPhone
+- A web app cannot play sound while the iPhone is locked or the app is closed. Apple does not allow it.
+- The timer still keeps the correct time. When you open the app again, it shows "Session Ended!" and plays the alarm.
+- To hear the alarm, keep the app open and turn on **Keep screen on**. This uses more battery.
+- The first tap in the app lets it play sound. iPhone blocks sound until you tap.
+
+## Install
+### iPhone
+1. Open the app address in **Safari**.
+2. Tap the **Share** button.
+3. Tap **Add to Home Screen**.
+4. Open the app from the new icon on the Home Screen.
+
+### Laptop (Chrome or Edge)
+1. Open the app address.
+2. Click the install icon at the right side of the address bar. Or open the menu and pick **Install Pomodoro Timer**.
+
+## Run it on your PC
+The app needs a web server. It does not work when you open `index.html` as a file.
+1. Open a terminal in this folder.
+2. Run `python -m http.server 8000`.
+3. Open `http://localhost:8000` in a browser.
+
+## Deploy to GitHub Pages
+1. Push this folder to a GitHub repo (for example `pomodoro`).
+2. On GitHub, open the repo **Settings** → **Pages**.
+3. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+4. Set the branch to `main` and the folder to `/ (root)`. Click **Save**.
+5. After about a minute, the app is at `https://<user>.github.io/pomodoro/`.
+
+## Change the app
+- **Verses**: edit `verses.js`. Each type (`Work`, `Break`, `Rest`) has a list. Add an item with `text` and `ref`. If a type has more than one verse, they take turns, one per block.
+- **After each change**, open `sw.js` and change `VERSION` (for example from `"v1"` to `"v2"`). This makes installed copies get the new files.
+- **Colors**: edit the variables at the top of `styles.css`.
+
+## Files
+- `index.html`: the page.
+- `styles.css`: colors and layout.
+- `app.js`: the screen, saving, the alarm, and "Keep screen on".
+- `logic.js`: the plan and timer rules. It has no browser code, so tests can run it.
+- `verses.js`: the verses.
+- `sw.js`: the service worker. It keeps a copy of the app for offline use.
+- `manifest.webmanifest`: the app name, icons, and colors for install.
+- `icons/`: app icons.
+- `tests/`: unit tests.
+
+## Tests
+- Unit tests need Node.js 22 or newer. Run `npm test`.
+- The plan rules are the same as `calculate_pomodoro_schedule()` in the old Python app (`pomo.py`).

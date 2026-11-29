@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pomodoro</title>
+  <meta name="description" content="A Pomodoro timer that plans work blocks, breaks and rests.">
+  <meta name="theme-color" content="#F3EBDD" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14110F" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pomodoro">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Set the saved theme before the page draws, so it does not flash.
+    try {
+      const p = JSON.parse(localStorage.getItem("pomodoro-prefs-v1") || "{}");
+      if (p.theme === "light" || p.theme === "dark") document.documentElement.dataset.theme = p.theme;
+    } catch (e) {}
+  </script>
+  <script type="module" src="app.js"></script>
+</head>
+<body data-type="none" data-status="empty">
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <defs>
+      <!-- Beadwork-style band: a row of triangles on a dark bar. -->
+      <pattern id="band" width="48" height="16" patternUnits="userSpaceOnUse">
+        <rect width="48" height="16" class="b-bg"/>
+        <polygon points="0,14 8,3 16,14" class="b-red"/>
+        <polygon points="16,14 24,3 32,14" class="b-blue"/>
+        <polygon points="32,14 40,3 48,14" class="b-yellow"/>
+        <rect x="6" y="11" width="4" height="3" class="b-white"/>
+        <rect x="22" y="11" width="4" height="3" class="b-white"/>
+        <rect x="38" y="11" width="4" height="3" class="b-white"/>
+      </pattern>
+    </defs>
+  </svg>
+
+  <header class="top">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="32" height="32">
+      <span>Pomodoro</span>
+    </div>
+    <button id="theme-btn" class="icon-btn" type="button" aria-label="Theme: system">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <circle cx="12" cy="12" r="5" class="ic-sun"/>
+        <path d="M12 7a5 5 0 0 0 0 10z" class="ic-half"/>
+      </svg>
+      <span id="theme-text">Auto</span>
+    </button>
+  </header>
+  <svg class="band" aria-hidden="true"><rect width="100%" height="16" fill="url(#band)"/></svg>
+
+  <main class="layout">
+    <section class="card timer-card" aria-label="Timer">
+      <div class="rings">
+        <div class="ring ring-big">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="88" class="track"/>
+            <circle cx="100" cy="100" r="88" class="bar" id="session-bar" pathLength="100"/>
+          </svg>
+          <div class="ring-text">
+            <p id="session-label" class="session-label">No plan yet</p>
+            <p id="timer" class="timer" aria-live="off">00:00</p>
+            <p class="pct"><span id="session-pct">0%</span> <span class="pct-name">of this session</span></p>
+          </div>
+        </div>
+        <div class="ring ring-small">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="80" class="track"/>
+            <circle cx="100" cy="100" r="80" class="bar" id="overall-bar" pathLength="100"/>
+          </svg>
+          <div class="ring-text">
+            <p id="overall-pct" class="small-pct">0%</p>
+            <p class="small-name">Overall plan</p>
+          </div>
+        </div>
+      </div>
+
+      <p id="status-msg" class="status-msg" role="status"></p>
+      <p id="end-time" class="end-time"></p>
+
+      <div class="controls">
+        <button id="start-btn" class="btn primary" type="button">Start</button>
+        <button id="reset-btn" class="btn" type="button">Reset</button>
+        <button id="next-btn" class="btn" type="button">Skip Session</button>
+      </div>
+
+      <div class="awake">
+        <label class="switch">
+          <input id="awake-input" type="checkbox" role="switch">
+          <span class="slider" aria-hidden="true"></span>
+          <span>Keep screen on</span>
+        </label>
+        <p id="awake-hint" class="hint">The alarm plays only while this app is open. On a phone, turn this on so the screen does not sleep.</p>
+      </div>
+    </section>
+
+    <section id="verse-card" class="card verse-card" aria-label="Verse" hidden>
+      <blockquote id="verse-text"></blockquote>
+      <p id="verse-ref" class="verse-ref"></p>
+    </section>
+
+    <section id="setup" class="card setup" aria-labelledby="setup-title">
+      <div class="setup-head">
+        <h2 id="setup-title">Plan</h2>
+        <button id="setup-toggle" class="btn small" type="button" aria-expanded="true" aria-controls="setup-form">Hide settings</button>
+      </div>
+      <form id="setup-form" class="setup-form" novalidate>
+        <div class="field">
+          <label for="f-hours">Total hours</label>
+          <input id="f-hours" name="hours" inputmode="decimal" autocomplete="off">
+          <p class="err" id="e-hours"></p>
+        </div>
+        <div class="field">
+          <label for="f-work">Work (min)</label>
+          <input id="f-work" name="work" inputmode="numeric" autocomplete="off">
+          <p class="err" id="e-work"></p>
+        </div>
+        <div class="field">
+          <label for="f-shortBreak">Short break (min)</label>
+          <input id="f-shortBreak" name="shortBreak" inputmode="numeric" autocomplete="off">
+          <p class="err" id="e-shortBreak"></p>
+        </div>
+        <div class="field">
+          <label for="f-longBreak">Rest (min)</label>
+          <input id="f-longBreak" name="longBreak" inputmode="numeric" autocomplete="off">
+          <p class="err" id="e-longBreak"></p>
+        </div>
+        <div class="field">
+          <label for="f-interval">Sessions before rest</label>
+          <input id="f-interval" name="interval" inputmode="numeric" autocomplete="off">
+          <p class="err" id="e-interval"></p>
+        </div>
+        <button id="generate-btn" class="btn primary wide" type="submit">Generate Plan</button>
+      </form>
+      <ol id="plan-list" class="plan-list" aria-label="Generated plan"></ol>
+      <p id="plan-empty" class="hint">Set the times, then tap Generate Plan.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <svg class="band" aria-hidden="true"><rect width="100%" height="16" fill="url(#band)"/></svg>
+    <p id="install-hint" class="hint" hidden>To install on iPhone: tap Share, then “Add to Home Screen”.</p>
+    <p class="hint">Colors inspired by the Northern Plains.</p>
+  </footer>
+</body>
+</html>
