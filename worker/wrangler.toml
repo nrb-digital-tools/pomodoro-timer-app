@@ -11,7 +11,7 @@ VAPID_PUBLIC_KEY = "BCURLpZ_uAiivKzXU8-VDtWJaXbFNXi0xAVDIh8YBUhcbAKRbBuWYa1VD-V8
 VAPID_SUBJECT = "https://nrb-digital-tools.github.io/pomodoro-timer-app/"
 ALLOWED_ORIGIN = "https://nrb-digital-tools.github.io"
 # Daily request limits (reset at 00:00 UTC).
-PER_IP_DAILY = "100"
+PER_IP_DAILY = "250"
 TOTAL_DAILY = "1000"
 
 [[durable_objects.bindings]]

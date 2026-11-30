@@ -41,7 +41,7 @@ The colors are inspired by the Northern Plains: red ochre, yellow ochre, sky blu
   3. At the time, the server sends an encrypted message through Apple's (or Google's) push service.
 - The push server is a Cloudflare Worker in `worker/`. GitHub Actions deploys it (`.github/workflows/deploy-worker.yml`) when `worker/` changes.
 - The server stores only the pending notification for each device, under a random id. There are no accounts.
-- Daily limits (reset at 00:00 UTC): 100 requests per IP address and 1,000 in total. When a limit is reached, the app shows "Daily notification limit reached" and the time it starts again. The timer and the alarm still work.
+- Daily limits (reset at 00:00 UTC): 250 requests per IP address and 1,000 in total. When a limit is reached, the app shows "Daily notification limit reached" and the time it starts again. The timer and the alarm still work.
 - Settings:
   - `push-config.js`: the server address and the public key.
   - `worker/wrangler.toml`: the public key, the allowed web site, and the limits.
