@@ -117,6 +117,16 @@
         <h2 id="setup-title">Plan</h2>
         <button id="setup-toggle" class="btn small" type="button" aria-expanded="true" aria-controls="setup-form">Hide settings</button>
       </div>
+      <div class="presets" role="group" aria-label="Quick plans">
+        <button id="preset-writing" class="preset" type="button" data-preset="writing">
+          <span class="preset-name">Writing</span>
+          <span class="preset-sum" id="sum-writing"></span>
+        </button>
+        <button id="preset-coding" class="preset" type="button" data-preset="coding">
+          <span class="preset-name">Coding</span>
+          <span class="preset-sum" id="sum-coding"></span>
+        </button>
+      </div>
       <form id="setup-form" class="setup-form" novalidate>
         <div class="field">
           <label for="f-hours">Total hours</label>
@@ -144,9 +154,15 @@
           <p class="err" id="e-interval"></p>
         </div>
         <button id="generate-btn" class="btn primary wide" type="submit">Generate Plan</button>
+        <div class="save-row">
+          <span>Save these values as:</span>
+          <button id="save-writing" class="btn small" type="button" data-save="writing">Writing</button>
+          <button id="save-coding" class="btn small" type="button" data-save="coding">Coding</button>
+        </div>
+        <p id="save-msg" class="hint save-msg" role="status"></p>
       </form>
       <ol id="plan-list" class="plan-list" aria-label="Generated plan"></ol>
-      <p id="plan-empty" class="hint">Set the times, then tap Generate Plan.</p>
+      <p id="plan-empty" class="hint">Tap Writing or Coding, or set the times and tap Generate Plan.</p>
     </section>
   </main>
 

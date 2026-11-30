@@ -34,6 +34,7 @@ const els = {
   themeBtn: $("theme-btn"),
   themeText: $("theme-text"),
   installHint: $("install-hint"),
+  saveMsg: $("save-msg"),
 };
 
 // ---------- storage (it can fail in private mode, so wrap it) ----------
@@ -46,6 +47,7 @@ function store(key, value) {
 
 let state = L.restoreState(load(STATE_KEY));
 const prefs = { theme: "system", sound: true, keepAwake: false, ...(load(PREFS_KEY) || {}) };
+prefs.presets = L.restorePresets(prefs.presets);
 
 function setState(next) {
   if (next === state) return;
@@ -57,77 +59,39 @@ function setState(next) {
 }
 
 // ---------- alarm ----------
-// The alarm uses Web Audio, not an <audio> element. On iPhone, an <audio>
-// element counts as media: it stops your music and shows in the media player.
-// "ambient" (Safari 16.4+) asks the phone to mix the alarm with other sound.
-if (navigator.audioSession) {
-  try { navigator.audioSession.type = "ambient"; } catch { /* not supported */ }
-}
-
-let audioCtx = null;
-let alarmBuffer = null; // a promise of the decoded alarm.wav
-let alarmSource = null; // the playing sound, or null
-
-function getAudioCtx() {
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-  return audioCtx;
-}
-
-function loadAlarm() {
-  const ctx = getAudioCtx();
-  if (!ctx) return Promise.reject(new Error("no Web Audio"));
-  if (!alarmBuffer) {
-    alarmBuffer = fetch("alarm.wav")
-      .then((r) => r.arrayBuffer())
-      // The callback form also works in older Safari.
-      .then((data) => new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)));
-    alarmBuffer.catch(() => { alarmBuffer = null; });
-  }
-  return alarmBuffer;
-}
+// An <audio> element plays even when the iPhone is on silent. The cost: it
+// pauses other music and shows in the media player. (Web Audio with the
+// "ambient" session mixed with music, but it was muted on silent.)
+const alarm = new Audio("alarm.wav");
+alarm.loop = true;
+alarm.preload = "auto";
+let audioUnlocked = false;
 
 const alarmWanted = () => state.status === "ended" && prefs.sound;
-
-async function startAlarm() {
-  const ctx = getAudioCtx();
-  if (!ctx) return;
-  if (ctx.state !== "running") ctx.resume().catch(() => { /* needs a tap first */ });
-  const buffer = await loadAlarm().catch(() => null);
-  // The state can change while the file loads.
-  if (!buffer || alarmSource || !alarmWanted()) return;
-  alarmSource = ctx.createBufferSource();
-  alarmSource.buffer = buffer;
-  alarmSource.loop = true;
-  alarmSource.connect(ctx.destination);
-  alarmSource.start();
-}
-
-function stopAlarm() {
-  if (!alarmSource) return;
-  try { alarmSource.stop(); } catch { /* already stopped */ }
-  alarmSource.disconnect();
-  alarmSource = null;
-}
 
 // The alarm loops while a block has ended, unless the Sound switch is off.
 function syncAlarm() {
   const want = alarmWanted();
   document.body.dataset.alarm = want ? "on" : "off";
-  if (want && !alarmSource) startAlarm();
-  else if (!want) stopAlarm();
+  if (want && alarm.paused) {
+    alarm.currentTime = 0;
+    alarm.play().catch(() => { /* the browser needs a tap first */ });
+  } else if (!want && !alarm.paused) {
+    alarm.pause();
+    alarm.currentTime = 0;
+  }
 }
 
-// iPhone plays sound only after a tap, and can pause the sound system
-// (for example after a call). Resume it on each tap.
+// iPhone plays sound only after a tap. Play once with no volume on the first tap.
 function unlockAudio() {
-  const ctx = getAudioCtx();
-  if (!ctx) return;
-  if (ctx.state !== "running") ctx.resume().catch(() => {});
-  loadAlarm().catch(() => {});
-  if (alarmWanted()) syncAlarm();
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  if (alarmWanted()) { syncAlarm(); return; }
+  alarm.muted = true;
+  alarm.play().then(() => {
+    if (!alarmWanted()) { alarm.pause(); alarm.currentTime = 0; }
+    alarm.muted = false;
+  }).catch(() => { alarm.muted = false; audioUnlocked = false; });
 }
 document.addEventListener("pointerdown", unlockAudio, true);
 document.addEventListener("keydown", unlockAudio, true);
@@ -283,8 +247,8 @@ els.start.addEventListener("click", () => setState(L.toggle(state, Date.now())))
 els.reset.addEventListener("click", () => setState(L.reset(state)));
 els.next.addEventListener("click", () => setState(L.next(state, Date.now())));
 
-els.form.addEventListener("submit", (e) => {
-  e.preventDefault();
+// Makes a plan from the form. Used by Generate Plan and by the presets.
+function generate() {
   const settings = readForm();
   const { state: next, errors } = L.generatePlan(state, settings);
   showErrors(errors);
@@ -293,7 +257,43 @@ els.form.addEventListener("submit", (e) => {
   planKey = "";
   setState(next);
   if (next.schedule.length && !matchMedia("(min-width: 900px)").matches) setSetupOpen(false);
+}
+
+els.form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  generate();
 });
+
+// ---------- presets ----------
+function renderPresets() {
+  for (const [key, p] of Object.entries(prefs.presets)) {
+    $(`sum-${key}`).textContent = L.presetSummary(p.settings);
+  }
+}
+
+document.querySelectorAll("[data-preset]").forEach((btn) => btn.addEventListener("click", () => {
+  const p = prefs.presets[btn.dataset.preset];
+  const busy = ["running", "paused", "ended"].includes(state.status);
+  if (busy && !confirm(`Replace the current plan with ${p.label}?`)) return;
+  fillForm(p.settings);
+  state = { ...state, settings: readForm() };
+  generate();
+}));
+
+let saveMsgTimer = 0;
+document.querySelectorAll("[data-save]").forEach((btn) => btn.addEventListener("click", () => {
+  const key = btn.dataset.save;
+  const settings = Object.fromEntries(Object.entries(readForm()).map(([k, v]) => [k, v.trim()]));
+  const check = L.validateInputs(settings);
+  showErrors(check.errors);
+  clearTimeout(saveMsgTimer);
+  if (!check.ok) { els.saveMsg.textContent = ""; return; }
+  prefs.presets[key] = { ...prefs.presets[key], settings };
+  store(PREFS_KEY, prefs);
+  renderPresets();
+  els.saveMsg.textContent = `Saved as ${prefs.presets[key].label}.`;
+  saveMsgTimer = setTimeout(() => { els.saveMsg.textContent = ""; }, 3000);
+}));
 
 // Keep the typed values, even before Generate Plan.
 els.form.addEventListener("input", () => {
@@ -347,6 +347,7 @@ const standalone = matchMedia("(display-mode: standalone)").matches || navigator
 els.installHint.hidden = !(isIOS && !standalone);
 
 applyTheme();
+renderPresets();
 syncAlarm();
 render();
 setInterval(loop, 250);

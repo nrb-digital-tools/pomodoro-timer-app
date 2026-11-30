@@ -32,6 +32,28 @@ export function calculateSchedule(totalMinutes, work = 25, shortBreak = 5, longB
   return schedule;
 }
 
+// One-tap plans. The user can change them in the app (saved on the device).
+export const DEFAULT_PRESETS = {
+  writing: { label: "Writing", settings: { hours: "3", work: "25", shortBreak: "5", longBreak: "20", interval: "3" } },
+  coding: { label: "Coding", settings: { hours: "3", work: "50", shortBreak: "10", longBreak: "20", interval: "3" } },
+};
+
+// Short text for a preset button: "3 h · 25 / 5 / 20 · rest every 3".
+export function presetSummary(s) {
+  return `${s.hours} h · ${s.work} / ${s.shortBreak} / ${s.longBreak} · rest every ${s.interval}`;
+}
+
+// Saved presets merged with the defaults. A bad saved value falls back.
+export function restorePresets(saved) {
+  const out = {};
+  for (const [key, def] of Object.entries(DEFAULT_PRESETS)) {
+    const s = saved && saved[key] && saved[key].settings;
+    const ok = s && validateInputs(s).ok;
+    out[key] = { label: def.label, settings: ok ? { ...s } : { ...def.settings } };
+  }
+  return out;
+}
+
 const FIELDS = [
   { key: "hours", label: "Total hours", min: 0.1, max: 24, integer: false },
   { key: "work", label: "Work", min: 1, max: 600, integer: true },
@@ -174,12 +196,9 @@ export function formatTime(seconds) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-// Same format as strftime('%I:%M %p'): "03:05 PM".
+// 24-hour time, as strftime('%H:%M'): "15:05", "00:07".
 export function formatClock(date) {
-  const h24 = date.getHours();
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  const ampm = h24 < 12 ? "AM" : "PM";
-  return `${String(h12).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")} ${ampm}`;
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
 // Picks the verse for a block. With more than one verse for a type,

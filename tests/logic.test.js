@@ -155,9 +155,10 @@ test("formatTime and formatClock", () => {
   assert.equal(L.formatTime(0), "00:00");
   assert.equal(L.formatTime(125), "02:05");
   assert.equal(L.formatTime(120 * 60), "120:00");
-  assert.equal(L.formatClock(new Date(2026, 0, 1, 15, 5)), "03:05 PM");
-  assert.equal(L.formatClock(new Date(2026, 0, 1, 0, 7)), "12:07 AM");
-  assert.equal(L.formatClock(new Date(2026, 0, 1, 12, 0)), "12:00 PM");
+  assert.equal(L.formatClock(new Date(2026, 0, 1, 15, 5)), "15:05");
+  assert.equal(L.formatClock(new Date(2026, 0, 1, 0, 7)), "00:07");
+  assert.equal(L.formatClock(new Date(2026, 0, 1, 12, 0)), "12:00");
+  assert.equal(L.formatClock(new Date(2026, 0, 1, 23, 59)), "23:59");
 });
 
 test("verses: one per type now, and they take turns", () => {
@@ -180,4 +181,31 @@ test("restoreState: bad or old data gives a safe state", () => {
   const broken = { ...s, endAt: null };
   assert.equal(L.restoreState(broken).status, "idle");
   assert.equal(L.restoreState({ ...s, index: 99 }).status, "done");
+});
+
+const short = (plan) => plan.map(([t, m]) => t[0] + m).join(" ");
+
+test("default presets are valid and give the expected plans", () => {
+  const plan = (key) => L.generatePlan(L.initialState(), L.DEFAULT_PRESETS[key].settings).state.schedule;
+  // Writing: 180 min, 25/5/20, rest after 3.
+  assert.equal(short(plan("writing")), "W25 B5 W25 B5 W25 R20 W25 B5 W25 B5");
+  // Coding: 180 min, 50/10/20, rest after 3. 50+10+50+10+50 = 170, then 10 min left < 20.
+  assert.equal(short(plan("coding")), "W50 B10 W50 B10 W50");
+});
+
+test("presetSummary", () => {
+  assert.equal(L.presetSummary(L.DEFAULT_PRESETS.writing.settings), "3 h · 25 / 5 / 20 · rest every 3");
+});
+
+test("restorePresets keeps good saved values and drops bad ones", () => {
+  assert.deepEqual(L.restorePresets(null), L.DEFAULT_PRESETS);
+  const saved = {
+    writing: { label: "X", settings: { hours: "2", work: "30", shortBreak: "5", longBreak: "15", interval: "4" } },
+    coding: { settings: { hours: "2", work: "0", shortBreak: "5", longBreak: "15", interval: "4" } },
+  };
+  const r = L.restorePresets(saved);
+  assert.equal(r.writing.label, "Writing");
+  assert.equal(r.writing.settings.work, "30");
+  assert.deepEqual(r.coding, L.DEFAULT_PRESETS.coding);
+  assert.deepEqual(L.restorePresets({ writing: "junk" }).writing, L.DEFAULT_PRESETS.writing);
 });

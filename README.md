@@ -14,18 +14,29 @@ The colors are inspired by the Northern Plains: red ochre, yellow ochre, sky blu
 - **Start / Pause**, **Reset** (restarts the current block), and **Skip Session**.
 - At the end of a block, the alarm plays again and again until you tap **Next Session** or **Reset**.
 - The **Sound** switch turns the alarm off. Then the app only shows "Session Ended!" at the end of a block.
-- The app shows the expected end time of the plan.
+- The app shows the expected end time of the plan, in 24-hour time.
+- Two one-tap plans: **Writing** and **Coding**. See "Presets" below.
 - A verse shows for each block type (Work, Break, Rest).
 - Light and dark modes. The theme button cycles through Auto, Light, and Dark.
 - The app saves its state on the device. After a reload, it continues where it was.
+
+## Presets
+- The Plan card has two one-tap plans: **Writing** and **Coding**.
+- Tap one. The app fills the fields and makes the plan. Then tap **Start**.
+- Starting values:
+  - Writing: 3 hours, work 25, short break 5, rest 20, rest after every 3 work blocks.
+  - Coding: 3 hours, work 50, short break 10, rest 20, rest after every 3 work blocks.
+- To change a preset:
+  1. Open the settings and type the new values.
+  2. Under **Generate Plan**, tap **Save these values as: Writing** (or **Coding**).
+- The presets are saved on the device. Each device has its own copy.
 
 ## Limits on iPhone
 - A web app cannot play sound while the iPhone is locked or the app is closed. Apple does not allow it.
 - The timer still keeps the correct time. When you open the app again, it shows "Session Ended!" and plays the alarm.
 - To hear the alarm, keep the app open and turn on **Keep screen on**. This uses more battery.
 - The first tap in the app lets it play sound. iPhone blocks sound until you tap.
-- The alarm plays over your music. It does not stop your music, and it does not show in the media player.
-- With the iPhone on silent (the ring/silent switch), the alarm may be muted. Use the screen ("Session Ended!") then.
+- The alarm plays even when the iPhone is on silent. It pauses your music and shows in the media player. Start your music again after the alarm.
 
 ## Install
 ### iPhone
