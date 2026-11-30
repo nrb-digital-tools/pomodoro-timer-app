@@ -31,6 +31,22 @@ The colors are inspired by the Northern Plains: red ochre, yellow ochre, sky blu
   2. Under **Generate Plan**, tap **Save these values as: Writing** (or **Coding**).
 - The presets are saved on the device. Each device has its own copy.
 
+## Notifications
+- Turn on **Notify**. You get a notification when each block ends, also when the phone is locked or the app is closed.
+- On iPhone, this works only in the installed app (Add to Home Screen), iOS 16.4 or later.
+- The notification uses the normal iPhone sound, one time. It is not the looping alarm.
+- How it works:
+  1. When a block starts, the app tells the push server: "send a notification in N minutes".
+  2. When the block stops early (Pause, Reset, Skip, a new plan), the app cancels or replaces it.
+  3. At the time, the server sends an encrypted message through Apple's (or Google's) push service.
+- The push server is a Cloudflare Worker in `worker/`. GitHub Actions deploys it (`.github/workflows/deploy-worker.yml`) when `worker/` changes.
+- The server stores only the pending notification for each device, under a random id. There are no accounts.
+- Daily limits (reset at 00:00 UTC): 100 requests per IP address and 1,000 in total. When a limit is reached, the app shows "Daily notification limit reached" and the time it starts again. The timer and the alarm still work.
+- Settings:
+  - `push-config.js`: the server address and the public key.
+  - `worker/wrangler.toml`: the public key, the allowed web site, and the limits.
+  - The private key is only a GitHub secret and a Cloudflare secret. Never put it in a file in the repo.
+
 ## Limits on iPhone
 - A web app cannot play sound while the iPhone is locked or the app is closed. Apple does not allow it.
 - The timer still keeps the correct time. When you open the app again, it shows "Session Ended!" and plays the alarm.
@@ -70,12 +86,15 @@ The app needs a web server. It does not work when you open `index.html` as a fil
 ## Files
 - `index.html`: the page.
 - `styles.css`: colors and layout.
-- `app.js`: the screen, saving, the alarm, and "Keep screen on".
+- `app.js`: the screen, saving, the alarm, "Keep screen on", and notifications.
 - `logic.js`: the plan and timer rules. It has no browser code, so tests can run it.
 - `verses.js`: the verses.
 - `sw.js`: the service worker. It keeps a copy of the app for offline use.
 - `manifest.webmanifest`: the app name, icons, and colors for install.
 - `icons/`: app icons.
+- `push-config.js`: the push server address and public key.
+- `worker/`: the push server (Cloudflare Worker), with its own tests (`cd worker && npm test`).
+- `.github/workflows/deploy-worker.yml`: deploys `worker/` to Cloudflare.
 - `tests/`: unit tests.
 
 ## Tests

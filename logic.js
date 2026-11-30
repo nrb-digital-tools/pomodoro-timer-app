@@ -201,6 +201,21 @@ export function formatClock(date) {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+// The notification for the end of the current block: { title, text }.
+export function pushMessage(state) {
+  const block = state.schedule[state.index];
+  if (!block) return null;
+  const [type] = block;
+  const next = state.schedule[state.index + 1];
+  if (!next) return { title: "All sessions done", text: `${type} done. Your plan is complete.` };
+  const [nType, nMin] = next;
+  const text =
+    nType === "Work" ? `Time to work for ${nMin} min.` :
+    nType === "Rest" ? `Time for a ${nMin} min rest.` :
+    `Time for a ${nMin} min break.`;
+  return { title: `${type} done`, text: `${text} Open the app to start it.` };
+}
+
 // Picks the verse for a block. With more than one verse for a type,
 // the verses take turns, one per block.
 export function verseFor(verses, type, index) {

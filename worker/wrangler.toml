@@ -1,0 +1,30 @@
+# Cloudflare Worker for push notifications. Deployed by .github/workflows/deploy-worker.yml.
+name = "pomodoro-push"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+# The public half of the VAPID key. The private half is the secret VAPID_PRIVATE_KEY
+# (set by the deploy workflow from a GitHub secret). Never put the private key here.
+VAPID_PUBLIC_KEY = "BCURLpZ_uAiivKzXU8-VDtWJaXbFNXi0xAVDIh8YBUhcbAKRbBuWYa1VD-V8Akbz8tLmDXdY9JtmrimR1CQ5uQ4"
+VAPID_SUBJECT = "https://nrb-digital-tools.github.io/pomodoro-timer-app/"
+ALLOWED_ORIGIN = "https://nrb-digital-tools.github.io"
+# Daily request limits (reset at 00:00 UTC).
+PER_IP_DAILY = "100"
+TOTAL_DAILY = "1000"
+
+[[durable_objects.bindings]]
+name = "TIMERS"
+class_name = "PushTimer"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PushTimer", "Limiter"]
+
+[observability]
+enabled = true

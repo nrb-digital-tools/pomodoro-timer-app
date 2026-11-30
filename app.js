@@ -2,9 +2,11 @@
 // saves it, and plays the alarm.
 import * as L from "./logic.js";
 import { VERSES } from "./verses.js";
+import { PUSH_URL, VAPID_PUBLIC_KEY } from "./push-config.js";
 
 const STATE_KEY = "pomodoro-state-v1";
 const PREFS_KEY = "pomodoro-prefs-v1";
+const PUSH_KEY = "pomodoro-push-v1";
 const FIELDS = ["hours", "work", "shortBreak", "longBreak", "interval"];
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +25,8 @@ const els = {
   sound: $("sound-input"),
   awake: $("awake-input"),
   awakeHint: $("awake-hint"),
+  notify: $("notify-input"),
+  notifyHint: $("notify-hint"),
   verseCard: $("verse-card"),
   verseText: $("verse-text"),
   verseRef: $("verse-ref"),
@@ -46,7 +50,7 @@ function store(key, value) {
 }
 
 let state = L.restoreState(load(STATE_KEY));
-const prefs = { theme: "system", sound: true, keepAwake: false, ...(load(PREFS_KEY) || {}) };
+const prefs = { theme: "system", sound: true, keepAwake: false, notify: false, ...(load(PREFS_KEY) || {}) };
 prefs.presets = L.restorePresets(prefs.presets);
 
 function setState(next) {
@@ -55,6 +59,7 @@ function setState(next) {
   store(STATE_KEY, state);
   syncAlarm();
   syncWakeLock();
+  syncPush();
   render();
 }
 
@@ -114,6 +119,138 @@ async function syncWakeLock() {
     lock.release().catch(() => {});
   }
 }
+
+// ---------- push notifications ----------
+// The push server (worker/) sends a notification when a block ends, also when
+// the phone is locked. The app tells it "send in N ms" when a block runs, and
+// "cancel" when the block stops early. See README.md.
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+// id: a random id for this device. sentKey: "index:endAt" of the push the server
+// holds, or null. blockedUntil: the daily limit was reached; wait until this time.
+const push = { id: null, sentKey: null, blockedUntil: 0, ...(load(PUSH_KEY) || {}) };
+if (!push.id) { push.id = crypto.randomUUID(); store(PUSH_KEY, push); }
+let pushRetryAt = 0; // after a network error, wait before the next try
+let pushError = "";
+let pushBusy = false;
+let pushAgain = false;
+
+function b64urlToBytes(text) {
+  const s = text.replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(s + "=".repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
+}
+
+async function getSubscription() {
+  const reg = await navigator.serviceWorker.ready;
+  return (await reg.pushManager.getSubscription()) ||
+    reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(VAPID_PUBLIC_KEY) });
+}
+
+async function callPush(path, body) {
+  const res = await fetch(PUSH_URL.replace(/\/$/, "") + path, {
+    method: "POST",
+    // A plain-text body makes this a "simple" request: the browser does not
+    // send an extra OPTIONS (preflight) request first.
+    body: JSON.stringify({ id: push.id, ...body }),
+  });
+  if (res.status === 429) {
+    const secs = Number(res.headers.get("Retry-After")) || 3600;
+    push.blockedUntil = Date.now() + secs * 1000;
+    store(PUSH_KEY, push);
+    throw new Error("daily-limit");
+  }
+  if (!res.ok) throw new Error(`server ${res.status}`);
+}
+
+// The push the server should hold now, as a key, or null for none.
+const wantedPush = () => (prefs.notify && state.status === "running" ? `${state.index}:${state.endAt}` : null);
+
+function pushPending() {
+  if (!PUSH_URL || !pushSupported) return false;
+  const now = Date.now();
+  // A push whose time has passed was sent already. There is nothing to cancel.
+  if (push.sentKey && Number(push.sentKey.split(":")[1]) <= now && wantedPush() !== push.sentKey) {
+    push.sentKey = null;
+    store(PUSH_KEY, push);
+  }
+  return wantedPush() !== push.sentKey && now >= push.blockedUntil && now >= pushRetryAt;
+}
+
+async function syncPushOnce() {
+  if (!pushPending()) return;
+  const want = wantedPush();
+  try {
+    if (want) {
+      const msg = L.pushMessage(state);
+      const sub = await getSubscription();
+      await callPush("/schedule", {
+        subscription: sub.toJSON(),
+        delayMs: Math.max(0, Math.round(state.endAt - Date.now())),
+        title: msg.title,
+        text: msg.text,
+      });
+    } else {
+      await callPush("/cancel", {});
+    }
+    push.sentKey = want;
+    store(PUSH_KEY, push);
+    pushError = "";
+  } catch (e) {
+    pushError = e.message === "daily-limit" ? "" : "Could not reach the notification server. The app will try again.";
+    pushRetryAt = Date.now() + 30 * 1000;
+  }
+  renderNotify();
+}
+
+// Runs one call at a time. A change during a call runs again after it.
+async function syncPush() {
+  if (pushBusy) { pushAgain = true; return; }
+  pushBusy = true;
+  try {
+    do { pushAgain = false; await syncPushOnce(); } while (pushAgain);
+  } finally { pushBusy = false; }
+}
+
+function renderNotify() {
+  let hint = "";
+  let disabled = false;
+  if (!PUSH_URL) { hint = "Notifications are not set up yet."; disabled = true; }
+  else if (!pushSupported && isIOS && !standalone) { hint = "For notifications, add this app to the Home Screen and open it from there."; disabled = true; }
+  else if (!pushSupported) { hint = "This browser cannot show notifications."; disabled = true; }
+  else if (Notification.permission === "denied") {
+    hint = isIOS ? "Notifications are blocked. Allow them in Settings → Notifications → Pomodoro." : "Notifications are blocked. Allow them in the browser site settings.";
+  } else if (prefs.notify && Date.now() < push.blockedUntil) {
+    hint = `Daily notification limit reached. Notifications start again at ${L.formatClock(new Date(push.blockedUntil))}.`;
+  } else if (prefs.notify && pushError) hint = pushError;
+  else if (prefs.notify) hint = "You get a notification when each block ends, also when the screen is locked.";
+  els.notify.disabled = disabled;
+  els.notify.checked = prefs.notify && !disabled;
+  els.notifyHint.textContent = hint;
+  els.notifyHint.hidden = !hint;
+}
+
+els.notify.addEventListener("change", async () => {
+  if (els.notify.checked) {
+    try {
+      // Ask from the tap: iPhone only shows the question after a tap.
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") throw new Error(perm);
+      await getSubscription();
+      prefs.notify = true;
+    } catch {
+      prefs.notify = false;
+    }
+  } else {
+    prefs.notify = false;
+  }
+  store(PREFS_KEY, prefs);
+  pushRetryAt = 0;
+  pushError = "";
+  renderNotify();
+  syncPush();
+});
 
 // ---------- theme ----------
 const THEMES = ["system", "light", "dark"];
@@ -325,6 +462,7 @@ function loop() {
   const next = L.tick(state, Date.now());
   if (next !== state) setState(next);
   else render();
+  if (pushPending()) syncPush(); // retries after an error, and clears sent pushes
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -341,13 +479,11 @@ if (!wakeSupported) {
   els.awake.disabled = true;
   els.awakeHint.textContent = "This browser cannot keep the screen on. The alarm plays only while this app is open.";
 }
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 els.installHint.hidden = !(isIOS && !standalone);
 
 applyTheme();
 renderPresets();
+renderNotify();
 syncAlarm();
 render();
 setInterval(loop, 250);

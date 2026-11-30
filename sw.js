@@ -1,6 +1,6 @@
 // Service worker: keeps a copy of the app so it works offline.
 // Change VERSION each time you change a file, so phones get the new copy.
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE = `pomodoro-${VERSION}`;
 const FILES = [
   "./",
@@ -9,6 +9,7 @@ const FILES = [
   "app.js",
   "logic.js",
   "verses.js",
+  "push-config.js",
   "alarm.wav",
   "manifest.webmanifest",
   "icons/icon.svg",
@@ -59,3 +60,28 @@ async function partial(response, range) {
     },
   });
 }
+
+// A push message from the push server: show it as a notification.
+// iPhone requires a visible notification for each push.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { /* not JSON */ }
+  const icon = new URL("icons/icon-192.png", self.registration.scope).href;
+  event.waitUntil(self.registration.showNotification(data.title || "Pomodoro", {
+    body: data.body || "",
+    icon,
+    tag: "pomodoro",
+    renotify: true,
+  }));
+});
+
+// Tap on the notification: show the app.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => "focus" in c);
+      return open ? open.focus() : self.clients.openWindow(self.registration.scope);
+    })
+  );
+});

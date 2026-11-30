@@ -209,3 +209,14 @@ test("restorePresets keeps good saved values and drops bad ones", () => {
   assert.deepEqual(r.coding, L.DEFAULT_PRESETS.coding);
   assert.deepEqual(L.restorePresets({ writing: "junk" }).writing, L.DEFAULT_PRESETS.writing);
 });
+
+test("pushMessage text for each block end", () => {
+  const plan = L.generatePlan(L.initialState(), L.DEFAULT_PRESETS.writing.settings).state;
+  // W25 B5 W25 B5 W25 R20 W25 B5 W25 B5
+  assert.deepEqual(L.pushMessage(plan), { title: "Work done", text: "Time for a 5 min break. Open the app to start it." });
+  assert.equal(L.pushMessage({ ...plan, index: 1 }).text, "Time to work for 25 min. Open the app to start it.");
+  assert.equal(L.pushMessage({ ...plan, index: 4 }).text, "Time for a 20 min rest. Open the app to start it.");
+  assert.equal(L.pushMessage({ ...plan, index: 5 }).title, "Rest done");
+  assert.deepEqual(L.pushMessage({ ...plan, index: 9 }), { title: "All sessions done", text: "Break done. Your plan is complete." });
+  assert.equal(L.pushMessage(L.initialState()), null);
+});

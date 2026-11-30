@@ -5,3 +5,6 @@ playwright-report/
 *.log
 .DS_Store
 Thumbs.db
+.dev.vars
+.wrangler/
+vapid-*.txt
